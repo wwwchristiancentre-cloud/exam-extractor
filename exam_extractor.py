@@ -26,18 +26,27 @@ def setup_directories():
     os.makedirs(MARKDOWN_FOLDER, exist_ok=True)
     print("✓ Directories are set up.")
 
-def get_gemini_response(image_path, prompt):
+def get_gemini_response(image_path, prompt, max_retries=3, delay=2):
     """
     Sends an image and a prompt to Gemini 1.5 Pro and gets the text response.
+    Retries on failure up to max_retries times.
     """
-    try:
-        model = genai.GenerativeModel('gemini-2.5-flash')
-        image = Image.open(image_path)
-        response = model.generate_content([prompt, image])
-        return response.text
-    except Exception as e:
-        print(f"\n❌ Error calling Gemini API for {os.path.basename(image_path)}: {e}")
-        return None
+    import time
+
+    for attempt in range(max_retries + 1):
+        try:
+            model = genai.GenerativeModel('gemini-2.5-flash')
+            image = Image.open(image_path)
+            response = model.generate_content([prompt, image])
+            return response.text
+        except Exception as e:
+            if attempt < max_retries:
+                tqdm.write(f"❌ Attempt {attempt + 1} failed for {os.path.basename(image_path)}: {e}. Retrying in {delay}s...")
+                time.sleep(delay)
+                delay *= 2  # Exponential backoff
+            else:
+                print(f"\n❌ All retries failed for {os.path.basename(image_path)}: {e}")
+                return None
 
 def process_images():
     """
